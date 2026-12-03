@@ -61,8 +61,20 @@ services:
       DB_DATABASE: doc_platform_db
       DB_USERNAME: doc_user
       DB_PASSWORD: secret_db_password
+      DOC_PROCESSOR_URL: http://doc-processor:3000
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_USE_SSL: "false"
+      MINIO_ACCESS_KEY: minio_admin
+      MINIO_SECRET_KEY: minio_secret_key
+      AWS_ENDPOINT: http://minio:9000
+      AWS_ACCESS_KEY_ID: minio_admin
+      AWS_SECRET_ACCESS_KEY: minio_secret_key
+      AWS_USE_PATH_STYLE_ENDPOINT: "true"
     depends_on:
       - postgres
+      - minio
+      - doc-processor
     networks:
       - doc_network
     command: php artisan serve --host=0.0.0.0 --port=8000
@@ -99,10 +111,6 @@ services:
     container_name: doc_platform_frontend
     restart: unless-stopped
     working_dir: /app
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-      - /app/.next
     ports:
       - "3000:3000"
     depends_on:
