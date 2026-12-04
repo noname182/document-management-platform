@@ -4,11 +4,13 @@ import {
   Get,
   Body,
   Query,
+  Headers,
   Res,
   UseInterceptors,
   UploadedFile,
   BadRequestException,
   StreamableFile,
+  Delete,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
@@ -29,46 +31,15 @@ export class StorageController {
       throw new BadRequestException('No se ha proporcionado ningún archivo');
     }
 
-    // Sanitiza el slug del tenant (ej. "micro-negocio-de-tecnologia") o usa "default"
     const tenantSlug =
       rawTenantSlug
         ?.trim()
         .toLowerCase()
         .replace(/[^a-z0-9-_]/g, '') || 'default';
 
-    // 1. Guardar en cuarentena bajo la carpeta del tenant
-    const quarantineKey = await this.storageService.uploadToQuarantine(
+    const result = await this.storageService.processSecureUpload(
       file.originalname,
       file.buffer,
-      file.mimetype,
-      tenantSlug,
-    );
-
-    // 2. Validación de bytes reales e integridad criptográfica
-    const inspection = await this.storageService.inspectAndHash(file.buffer);
-
-    // 3. Mover a processed-documents bajo <tenantSlug>/<año>/...
-    const processedKey = await this.storageService.promoteToProcessed(
-      file.originalname,
-      file.buffer,
-      inspection.mime,
-      inspection.hash,
-      tenantSlug,
-    );
-
-    // 4. Limpiar archivo temporal de cuarentena tras promoverlo
-    const storageWithCleanup = this.storageService as unknown as {
-      removeFromQuarantine?: (key: string) => Promise<void>;
-    };
-    if (typeof storageWithCleanup.removeFromQuarantine === 'function') {
-      await storageWithCleanup.removeFromQuarantine(quarantineKey);
-    }
-
-    // 5. Generar log inmutable de auditoría bajo el tenant
-    const auditKey = await this.storageService.recordAuditLog(
-      processedKey,
-      inspection.hash,
-      file.size,
       tenantSlug,
     );
 
@@ -77,15 +48,13 @@ export class StorageController {
       message: 'Documento verificado, procesado y auditado correctamente',
       data: {
         tenantSlug,
-        hashSha256: inspection.hash,
-        mimeType: inspection.mime,
-        quarantineLocation: quarantineKey,
-        storageLocation: processedKey,
-        auditLogRecord: auditKey,
+        hashSha256: result.sha256Hash,
+        mimeType: result.mime,
+        storageLocation: result.storageKey,
+        vtStatus: result.vtStatus,
       },
     };
   }
-
   @Get('download')
   async downloadDocument(
     @Query('key') key: string,
@@ -107,5 +76,20 @@ export class StorageController {
     });
 
     return new StreamableFile(fileData.stream);
+  }
+
+  @Get('quarantine')
+  async getQuarantineList() {
+    const items = await this.storageService.listQuarantinedObjects();
+    return { status: 'success', data: items };
+  }
+
+  @Delete('quarantine')
+  async deleteQuarantineItem(@Query('key') key: string) {
+    if (!key) {
+      throw new BadRequestException('El parámetro key es obligatorio.');
+    }
+    await this.storageService.removeFromQuarantine(key);
+    return { status: 'success', message: 'Objeto eliminado de quarantine-vault.' };
   }
 }

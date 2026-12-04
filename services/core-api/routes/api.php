@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
     // Rutas públicas
     Route::post('/auth/login', [AuthController::class, 'login']);
+    // Consulta interna de reputación por hash SHA-256 (la API Key nunca sale de core-api)
+    Route::post('/internal/security/check-hash', [TenantController::class, 'internalCheckHash']);
+
 
     // Rutas protegidas por Sanctum
     Route::middleware('auth:sanctum')->group(function () {
@@ -80,5 +83,14 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::middleware('abac:system:metrics')->get('/system/overview', [SystemController::class, 'overview']);
+            // Bóveda de Cuarentena (SYSTEM_ADMIN - permiso quarantine:manage)
+            Route::middleware('abac:quarantine:manage')->prefix('system/quarantine')->group(function () {
+                Route::get('/', [SystemController::class, 'quarantineIndex']);
+                Route::delete('/', [SystemController::class, 'quarantinePurge']);
+            });
+
+            // Integración VirusTotal BYOK (TENANT_ADMIN para su propia empresa, o SYSTEM_ADMIN por tenant)
+            Route::middleware('abac:dept:manage')->patch('/tenant/security-integration', [TenantController::class, 'updateSecurityIntegration']);
+            Route::middleware('abac:tenant:manage')->patch('/tenants/{id}/security-integration', [TenantController::class, 'updateSecurityIntegration']);
     });
 });

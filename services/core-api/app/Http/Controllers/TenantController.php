@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Http;
 
 class TenantController extends Controller
 {
@@ -158,5 +159,103 @@ class TenantController extends Controller
         });
 
         return $this->success($tenant->fresh(), "Estado de la organización actualizado a {$validated['status']}.");
+    }
+
+    public function updateSecurityIntegration(Request $request, ?string $id = null): JsonResponse
+    {
+        $user = $request->user();
+        $tenantId = $id ?: $user->tenant_id;
+        $tenant = Tenant::findOrFail($tenantId);
+
+        $validated = $request->validate([
+            'virustotal_enabled' => 'required|boolean',
+            'virustotal_api_key' => 'nullable|string|min:32|max:128',
+        ]);
+
+        $data = [
+            'virustotal_enabled' => $validated['virustotal_enabled'],
+        ];
+
+        if (array_key_exists('virustotal_api_key', $validated) && !empty($validated['virustotal_api_key'])) {
+            $data['virustotal_api_key'] = trim($validated['virustotal_api_key']);
+        }
+
+        if (!$validated['virustotal_enabled'] && $request->boolean('clear_key')) {
+            $data['virustotal_api_key'] = null;
+        }
+
+        $tenant->update($data);
+
+        return $this->success($tenant->fresh(), 'Configuración de escaneo VirusTotal actualizada.');
+    }
+
+    public function internalCheckHash(Request $request): JsonResponse
+    {
+        $expectedSecret = env('INTERNAL_SERVICE_SECRET', 'doc-platform-internal-secret');
+        if ($request->header('X-Internal-Secret') !== $expectedSecret) {
+            return $this->error('No autorizado.', 401);
+        }
+
+        $validated = $request->validate([
+            'tenant_slug' => 'required|string|max:100',
+            'sha256'      => 'required|string|size:64',
+        ]);
+
+        $tenant = Tenant::where('slug', $validated['tenant_slug'])->first();
+
+        if (! $tenant || ! $tenant->virustotal_enabled || empty($tenant->virustotal_api_key)) {
+            return $this->success([
+                'status'          => 'SKIPPED',
+                'malicious'       => false,
+                'malicious_count' => 0,
+            ]);
+        }
+
+        try {
+            $response = Http::timeout(4)
+                ->withHeaders(['x-apikey' => $tenant->virustotal_api_key])
+                ->get("https://www.virustotal.com/api/v3/files/{$validated['sha256']}");
+
+            if ($response->status() === 404) {
+                return $this->success([
+                    'status'          => 'UNKNOWN_HASH',
+                    'malicious'       => false,
+                    'malicious_count' => 0,
+                ]);
+            }
+
+            if ($response->status() === 429) {
+                return $this->success([
+                    'status'          => 'RATE_LIMITED',
+                    'malicious'       => false,
+                    'malicious_count' => 0,
+                ]);
+            }
+
+            if (! $response->successful()) {
+                return $this->success([
+                    'status'          => 'SKIPPED',
+                    'malicious'       => false,
+                    'malicious_count' => 0,
+                ]);
+            }
+
+            $maliciousCount = (int) data_get($response->json(), 'data.attributes.last_analysis_stats.malicious', 0);
+
+            return $this->success([
+                'status'          => $maliciousCount > 0 ? 'MALICIOUS' : 'CLEAN',
+                'malicious'       => $maliciousCount > 0,
+                'malicious_count' => $maliciousCount,
+                'reason'          => $maliciousCount > 0
+                    ? "VirusTotal reportó {$maliciousCount} motores positivos para el hash SHA-256"
+                    : null,
+            ]);
+        } catch (\Throwable $e) {
+            return $this->success([
+                'status'          => 'SKIPPED',
+                'malicious'       => false,
+                'malicious_count' => 0,
+            ]);
+        }
     }
 }

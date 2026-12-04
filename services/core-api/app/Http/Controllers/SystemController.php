@@ -63,4 +63,34 @@ class SystemController extends Controller
 
         return $this->success($metrics, 'Métricas del sistema recuperadas.');
     }
+
+    public function quarantineIndex(): JsonResponse
+    {
+        $processorUrl = rtrim(env('DOC_PROCESSOR_URL', 'http://doc-processor:3001'), '/');
+        $res = Http::timeout(5)->get("{$processorUrl}/documents/quarantine");
+
+        if (! $res->successful()) {
+            return $this->error('No se pudo consultar el inventario de quarantine-vault.', 502);
+        }
+
+        return $this->success($res->json('data', []), 'Objetos en cuarentena recuperados.');
+    }
+
+    public function quarantinePurge(\Illuminate\Http\Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'key' => 'required|string|max:500',
+        ]);
+
+        $processorUrl = rtrim(env('DOC_PROCESSOR_URL', 'http://doc-processor:3001'), '/');
+        $res = Http::timeout(5)
+            ->withQueryParameters(['key' => $validated['key']])
+            ->delete("{$processorUrl}/documents/quarantine");
+
+        if (! $res->successful()) {
+            return $this->error('No se pudo eliminar el objeto de cuarentena.', 502);
+        }
+
+        return $this->success(null, 'Archivo purgado definitivamente de quarantine-vault.');
+    }
 }

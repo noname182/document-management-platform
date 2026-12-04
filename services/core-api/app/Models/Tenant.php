@@ -8,8 +8,33 @@ class Tenant extends BaseModel
 {
     protected $table = 'tenants';
 
-    protected $fillable = ['name', 'slug', 'status'];
+    protected $fillable = [
+        'id',
+        'name',
+        'slug',
+        'status',
+        'virustotal_api_key',
+        'virustotal_enabled',
+    ];
 
+    protected $hidden = [
+        'virustotal_api_key',
+    ];
+
+    protected $casts = [
+        'virustotal_api_key' => 'encrypted',
+        'virustotal_enabled' => 'boolean',
+    ];
+
+    protected $appends = [
+        'has_virustotal_key',
+    ];
+
+    public function getHasVirustotalKeyAttribute(): bool
+    {
+        return !empty($this->virustotal_api_key);
+    }
+    
     public function users(): HasMany
     {
         return $this->hasMany(User::class, 'tenant_id');
