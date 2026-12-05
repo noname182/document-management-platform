@@ -98,6 +98,8 @@ export class StorageService implements OnModuleInit {
 
     const allowedMimeTypes = [
       'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 
+      'application/msword', 
       'image/png',
       'image/jpeg',
       'video/mp4',

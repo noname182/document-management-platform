@@ -188,7 +188,7 @@ export const CreateDocumentModal: React.FC<CreateDocumentModalProps> = ({
             disabled={isLoading || !title.trim() || allowedCategories.length === 0}
             className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50"
           >
-            {isLoading ? "Procesando en MinIO..." : "Crear Expediente"}
+            {isLoading ? "Procesando" : "Crear Expediente"}
           </button>
         </div>
       </form>
