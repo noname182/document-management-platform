@@ -52,6 +52,7 @@ services:
     working_dir: /var/www/html
     volumes:
       - ./services/core-api:/var/www/html
+      - /var/www/html/vendor
     ports:
       - "8000:8000"
     environment:

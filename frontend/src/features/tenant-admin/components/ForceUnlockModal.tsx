@@ -67,6 +67,7 @@ export const ForceUnlockModal: React.FC<ForceUnlockModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      preventClose={isLoading}
       title="Liberación Forzada de Candado Concurrente"
       badge="Gobernanza Crítica"
       subtitle="Rompe administrativamente el bloqueo exclusivo de edición sobre este expediente."

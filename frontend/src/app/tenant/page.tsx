@@ -156,11 +156,11 @@ export default function TenantAdminDashboardPage() {
     setIsSubmittingUser(true);
     try {
       const created = await tenantService.createUser(payload);
+      await reloadData();
       setFeedback({
         message: `Usuario "${created.full_name}" registrado exitosamente.`,
         type: "success",
       });
-      await reloadData();
     } catch (err: unknown) {
       const msg =
         err instanceof TenantError || err instanceof Error
@@ -180,11 +180,11 @@ export default function TenantAdminDashboardPage() {
     setIsSubmittingUser(true);
     try {
       const updated = await tenantService.updateUser(id, payload);
+      await reloadData();
       setFeedback({
         message: `Usuario "${updated.full_name}" actualizado correctamente.`,
         type: "success",
       });
-      await reloadData();
     } catch (err: unknown) {
       const msg =
         err instanceof TenantError || err instanceof Error
@@ -213,18 +213,19 @@ export default function TenantAdminDashboardPage() {
     try {
       if (newStatus === "SUSPENDED") {
         await tenantService.deleteUser(user.id);
+        await reloadData();
         setFeedback({
           message: `Usuario "${user.full_name}" suspendido y sus sesiones revocadas.`,
           type: "success",
         });
       } else {
         await tenantService.updateUser(user.id, { status: "ACTIVE" });
+        await reloadData();
         setFeedback({
           message: `Usuario "${user.full_name}" reactivado exitosamente.`,
           type: "success",
         });
       }
-      await reloadData();
     } catch (err: unknown) {
       const msg =
         err instanceof TenantError || err instanceof Error
@@ -248,12 +249,12 @@ export default function TenantAdminDashboardPage() {
     setIsSubmittingUnlock(true);
     try {
       await tenantService.forceUnlockDocument(documentId, { reason });
+      await reloadData();
       setFeedback({
         message:
           "Candado liberado forzosamente y registrado en la bitácora forense.",
         type: "success",
       });
-      await reloadData();
     } catch (err: unknown) {
       const msg =
         err instanceof TenantError || err instanceof Error

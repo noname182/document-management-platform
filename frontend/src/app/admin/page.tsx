@@ -124,12 +124,11 @@ export default function AdminDashboardPage() {
     setIsCreatingTenant(true);
     try {
       const result = await systemService.createTenant(payload);
+      await reloadData();
       setFeedback({
         message: `Organización "${result.tenant.name}" y administrador "${result.admin.full_name}" aprovisionados correctamente.`,
         type: "success",
       });
-      // Recargar datos para actualizar contadores y tabla
-      await reloadData();
     } catch (error: unknown) {
       const msg =
         error instanceof Error
@@ -150,15 +149,11 @@ export default function AdminDashboardPage() {
     setActionLoadingId(id);
     try {
       const updatedTenant = await systemService.updateTenant(id, payload);
-      setTenants((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, ...updatedTenant } : t))
-      );
+      await reloadData();
       setFeedback({
         message: `Organización "${updatedTenant.name}" actualizada correctamente.`,
         type: "success",
       });
-      // Recargar datos para actualizar contadores
-      await reloadData();
     } catch (error: unknown) {
       const msg =
         error instanceof Error
@@ -180,16 +175,12 @@ export default function AdminDashboardPage() {
     setActionLoadingId(id);
 
     try {
-      const updatedTenant = await systemService.updateTenantStatus(id, newStatus);
-      setTenants((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, status: updatedTenant.status } : t))
-      );
+      await systemService.updateTenantStatus(id, newStatus);
+      await reloadData();
       setFeedback({
         message: `Estado de la organización actualizado a ${newStatus}.`,
         type: "success",
       });
-      // Refrescar telemetría silenciosamente para actualizar tenants_active
-      await reloadData();
     } catch (error: unknown) {
       const msg =
         error instanceof Error

@@ -177,11 +177,11 @@ export default function DocumentsVaultPage() {
       const created = await documentsService.createDocumentWithInitialFile(
         payload
       );
+      await reloadVault(selectedDeptId, canReadAudit);
       setFeedback({
         message: `Expediente "${created.title}" registrado correctamente.`,
         type: "success",
       });
-      await reloadVault(selectedDeptId, canReadAudit);
     } finally {
       setIsSubmittingCreate(false);
     }
@@ -215,11 +215,11 @@ export default function DocumentsVaultPage() {
     setFeedback(null);
     try {
       await documentsService.checkout(doc.id);
+      await reloadVault(selectedDeptId, canReadAudit);
       setFeedback({
         message: `Candado adquirido sobre "${doc.title}". Ya puede subir una nueva versión.`,
         type: "success",
       });
-      await reloadVault(selectedDeptId, canReadAudit);
     } catch (err) {
       setFeedback({
         message:
@@ -238,11 +238,11 @@ export default function DocumentsVaultPage() {
     setFeedback(null);
     try {
       await documentsService.discardCheckout(doc.id);
+      await reloadVault(selectedDeptId, canReadAudit);
       setFeedback({
         message: `Candado liberado sobre "${doc.title}".`,
         type: "success",
       });
-      await reloadVault(selectedDeptId, canReadAudit);
     } catch (err) {
       setFeedback({
         message:
@@ -589,8 +589,8 @@ export default function DocumentsVaultPage() {
         canApprove={canApprove}
         canReject={canReject}
         onSuccessAction={async (msg) => {
-          setFeedback({ message: msg, type: "success" });
           await reloadVault(selectedDeptId, canReadAudit);
+          setFeedback({ message: msg, type: "success" });
         }}
       />
     </AdminLayout>

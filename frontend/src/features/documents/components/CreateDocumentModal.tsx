@@ -91,6 +91,7 @@ export const CreateDocumentModal: React.FC<CreateDocumentModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      preventClose={isLoading}
       title="Registrar Nuevo Expediente Documental"
       subtitle="El archivo se inspeccionará en cuarentena (SHA-256) y se promoverá a MinIO."
       maxWidth="lg"

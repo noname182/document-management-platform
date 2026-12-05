@@ -151,6 +151,7 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      preventClose={isLoading}
       title={isEditMode ? "Editar Organización" : "Aprovisionar Nueva Organización"}
       badge={isEditMode ? "Modificación" : "Atómico"}
       subtitle={
