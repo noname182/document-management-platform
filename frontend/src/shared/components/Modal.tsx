@@ -11,6 +11,7 @@ export interface ModalProps {
   badge?: string;
   subtitle?: string;
   maxWidth?: ModalMaxWidth;
+  preventClose?: boolean;
   children: React.ReactNode;
 }
 
@@ -29,15 +30,22 @@ export const Modal: React.FC<ModalProps> = ({
   badge,
   subtitle,
   maxWidth = "xl",
+  preventClose = false,
   children,
 }) => {
+  const handleSafeClose = useCallback(() => {
+    if (!preventClose) {
+      onClose();
+    }
+  }, [preventClose, onClose]);
+
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
+      if (e.key === "Escape" && isOpen && !preventClose) {
         onClose();
       }
     },
-    [isOpen, onClose]
+    [isOpen, preventClose, onClose]
   );
 
   useEffect(() => {
@@ -64,7 +72,7 @@ export const Modal: React.FC<ModalProps> = ({
     >
       {/* Backdrop con desenfoque */}
       <div
-        onClick={onClose}
+        onClick={handleSafeClose}
         className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm transition-opacity"
       />
 
@@ -94,8 +102,9 @@ export const Modal: React.FC<ModalProps> = ({
 
           <button
             type="button"
-            onClick={onClose}
-            className="text-slate-400 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-slate-800 shrink-0"
+            onClick={handleSafeClose}
+            disabled={preventClose}
+            className="text-slate-400 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-slate-800 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Cerrar modal"
           >
             <svg

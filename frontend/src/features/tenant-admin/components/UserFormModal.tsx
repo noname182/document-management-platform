@@ -166,6 +166,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      preventClose={isLoading}
       title={isEditing ? "Editar Perfil, Roles y Áreas" : "Registrar Nuevo Usuario"}
       subtitle="Asigne múltiples roles operativos y departamentos autorizados (relación N:M)."
       maxWidth="lg"

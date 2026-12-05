@@ -227,6 +227,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      preventClose={submittingCheckin || submittingRollback || submittingReview}
       title={document.title}
       subtitle={`Área: ${document.category?.department?.name || "General"} • Categoría: ${
         document.category?.name || "N/A"
