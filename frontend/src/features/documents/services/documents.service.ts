@@ -159,7 +159,7 @@ export const documentsService = {
       });
     } catch {
       throw new DocumentVaultError(
-        "No se pudo conectar con el microservicio de procesamiento (doc-processor :3001).",
+        "No se pudo conectar con el microservicio de procesamiento.",
         0
       );
     }

@@ -17,12 +17,12 @@ async function bootstrap() {
 
   app.enableCors({
     origin: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+    allowedHeaders: 'Content-Type, Accept, Authorization, X-Tenant-VT-Key',
   });
 
   const port = process.env.PORT ?? 3000;
   await app.listen(port, '0.0.0.0');
-  console.log(`[doc-processor] Microservicio corriendo en http://0.0.0.0:${port}`);
+  console.log(`[doc-processor] Microservicio corriendo en http://0.0.0.c0:${port}`);
 }
 bootstrap();
