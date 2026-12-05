@@ -7,6 +7,7 @@ import { AdminLayout } from "@/shared/components/AdminLayout";
 import { systemService } from "@/features/system-admin/services/system.service";
 import {
   CreateTenantPayload,
+  QuarantineObjectItem,
   SystemOverviewData,
   TenantItem,
   UpdateTenantPayload,
@@ -14,6 +15,9 @@ import {
 import { InfrastructureMetricsGrid } from "@/features/system-admin/components/InfrastructureMetricsGrid";
 import { TenantsTable } from "@/features/system-admin/components/TenantsTable";
 import { CreateTenantModal } from "@/features/system-admin/components/CreateTenantModal";
+import { QuarantineVaultTable } from "@/features/system-admin/components/QuarantineVaultTable";
+
+type AdminSectionTab = "TENANTS" | "QUARANTINE";
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -22,8 +26,10 @@ export default function AdminDashboardPage() {
   const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
 
   // Estados de datos
+  const [activeTab, setActiveTab] = useState<AdminSectionTab>("TENANTS");
   const [overview, setOverview] = useState<SystemOverviewData | null>(null);
   const [tenants, setTenants] = useState<TenantItem[]>([]);
+  const [quarantineItems, setQuarantineItems] = useState<QuarantineObjectItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
@@ -32,16 +38,17 @@ export default function AdminDashboardPage() {
   const [editingTenant, setEditingTenant] = useState<TenantItem | null>(null);
   const [isCreatingTenant, setIsCreatingTenant] = useState<boolean>(false);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [purgingKey, setPurgingKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     message: string;
     type: "success" | "error";
   } | null>(null);
 
-  // Carga de telemetría y organizaciones
+  // Carga de telemetría, organizaciones y bóveda de cuarentena
   const reloadData = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      const [overviewData, tenantsData] = await Promise.all([
+      const [overviewData, tenantsData, quarantineData] = await Promise.all([
         systemService.getOverview().catch((err) => {
           console.error("Error al obtener telemetría:", err);
           return null;
@@ -50,10 +57,15 @@ export default function AdminDashboardPage() {
           console.error("Error al obtener tenants:", err);
           return [];
         }),
+        systemService.getQuarantineObjects().catch((err) => {
+          console.error("Error al obtener bóveda de cuarentena:", err);
+          return [];
+        }),
       ]);
 
       if (overviewData) setOverview(overviewData);
       setTenants(tenantsData);
+      setQuarantineItems(quarantineData);
     } finally {
       setIsRefreshing(false);
     }
@@ -79,7 +91,8 @@ export default function AdminDashboardPage() {
       const hasAdminRole =
         user.roles.includes("SYSTEM_ADMIN") ||
         user.permissions.includes("tenant:manage") ||
-        user.permissions.includes("system:metrics");
+        user.permissions.includes("system:metrics") ||
+        user.permissions.includes("quarantine:manage");
 
       if (!hasAdminRole) {
         setIsAuthorized(false);
@@ -90,7 +103,7 @@ export default function AdminDashboardPage() {
       setIsAuthorized(true);
 
       try {
-        const [overviewData, tenantsData] = await Promise.all([
+        const [overviewData, tenantsData, quarantineData] = await Promise.all([
           systemService.getOverview().catch((err) => {
             console.error("Error al obtener telemetría:", err);
             return null;
@@ -99,11 +112,16 @@ export default function AdminDashboardPage() {
             console.error("Error al obtener tenants:", err);
             return [];
           }),
+          systemService.getQuarantineObjects().catch((err) => {
+            console.error("Error al obtener bóveda de cuarentena:", err);
+            return [];
+          }),
         ]);
 
         if (isMounted) {
           if (overviewData) setOverview(overviewData);
           setTenants(tenantsData);
+          setQuarantineItems(quarantineData);
         }
       } finally {
         if (isMounted) {
@@ -192,6 +210,28 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // 5. Purga definitiva de objeto retenido en Bóveda de Cuarentena
+  const handlePurgeQuarantine = async (key: string) => {
+    setPurgingKey(key);
+    try {
+      await systemService.purgeQuarantineObject(key);
+      await reloadData();
+      setFeedback({
+        message: `Objeto "${key}" purgado definitivamente de la bóveda de cuarentena.`,
+        type: "success",
+      });
+    } catch (error: unknown) {
+      const msg =
+        error instanceof Error
+          ? error.message
+          : "No se pudo purgar el objeto de cuarentena.";
+      setFeedback({ message: msg, type: "error" });
+      throw error;
+    } finally {
+      setPurgingKey(null);
+    }
+  };
+
   // Pantalla de carga mientras se valida sesión
   if (isAuthorized === null || (isAuthorized && isLoading)) {
     return (
@@ -266,33 +306,137 @@ export default function AdminDashboardPage() {
         onRefresh={reloadData}
       />
 
-      {/* Tabla de Gestión de Organizaciones (Tenants) */}
-      <div className="pt-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-semibold text-white tracking-tight">
-              Directorio de Organizaciones (Tenants)
-            </h3>
-            <p className="text-xs text-slate-400">
-              Gobernanza de inquilinos, cuotas documentales y control de acceso global.
-            </p>
+      {/* Navegación por Pestañas: Organizaciones vs Bóveda de Cuarentena */}
+      <div className="pt-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("TENANTS")}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                activeTab === "TENANTS"
+                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
+                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+              }`}
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21"
+                />
+              </svg>
+              <span>Organizaciones (Tenants)</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                  activeTab === "TENANTS"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-800 text-slate-400"
+                }`}
+              >
+                {tenants.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("QUARANTINE")}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                activeTab === "QUARANTINE"
+                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
+                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+              }`}
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 9v3.75m0-10.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.75c0 5.592 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.57-.598-3.75h-.152c-3.196 0-6.1-1.249-8.25-3.286zm0 13.036h.008v.008H12v-.008z"
+                />
+              </svg>
+              <span>Bóveda de Cuarentena</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                  quarantineItems.length > 0
+                    ? activeTab === "QUARANTINE"
+                      ? "bg-red-500/30 text-white"
+                      : "bg-red-500/20 text-red-300"
+                    : activeTab === "QUARANTINE"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-800 text-slate-400"
+                }`}
+              >
+                {quarantineItems.length}
+              </span>
+            </button>
           </div>
         </div>
 
-        <TenantsTable
-          tenants={tenants}
-          isLoading={isLoading}
-          onToggleStatus={handleToggleStatus}
-          onEditClick={(tenant) => {
-            setEditingTenant(tenant);
-            setIsModalOpen(true);
-          }}
-          isActionLoading={actionLoadingId}
-          onCreateClick={() => {
-            setEditingTenant(null);
-            setIsModalOpen(true);
-          }}
-        />
+        {activeTab === "TENANTS" && (
+          <div className="space-y-3 animate-fadeIn">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-white tracking-tight">
+                  Directorio de Organizaciones (Tenants)
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Gobernanza de inquilinos, cuotas documentales y control de acceso global.
+                </p>
+              </div>
+            </div>
+
+            <TenantsTable
+              tenants={tenants}
+              isLoading={isLoading}
+              onToggleStatus={handleToggleStatus}
+              onEditClick={(tenant) => {
+                setEditingTenant(tenant);
+                setIsModalOpen(true);
+              }}
+              isActionLoading={actionLoadingId}
+              onCreateClick={() => {
+                setEditingTenant(null);
+                setIsModalOpen(true);
+              }}
+            />
+          </div>
+        )}
+
+        {activeTab === "QUARANTINE" && (
+          <div className="space-y-3 animate-fadeIn">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-white tracking-tight">
+                  Bóveda de Cuarentena (quarantine-vault)
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Objetos aislados por inspección local (Capa 1) o reputación SHA-256 en VirusTotal (Capa 2).
+                </p>
+              </div>
+            </div>
+
+            <QuarantineVaultTable
+              items={quarantineItems}
+              isLoading={isLoading}
+              purgingKey={purgingKey}
+              onPurge={handlePurgeQuarantine}
+              onRefresh={reloadData}
+              isRefreshing={isRefreshing}
+            />
+          </div>
+        )}
       </div>
 
       {/* Modal Desacoplado para Aprovisionar / Editar Tenant */}

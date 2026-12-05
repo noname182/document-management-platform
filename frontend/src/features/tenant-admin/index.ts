@@ -7,3 +7,4 @@ export * from "./components/TenantUsersTable";
 export * from "./components/ForceUnlockModal";
 export * from "./components/DocumentsGovernanceTable";
 export * from "./components/AuditLogsViewer";
+export * from "./components/SecurityIntegrationCard";

@@ -15,7 +15,6 @@ Route::prefix('v1')->group(function () {
     // Consulta interna de reputación por hash SHA-256 (la API Key nunca sale de core-api)
     Route::post('/internal/security/check-hash', [TenantController::class, 'internalCheckHash']);
 
-
     // Rutas protegidas por Sanctum
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);
@@ -92,5 +91,6 @@ Route::prefix('v1')->group(function () {
             // Integración VirusTotal BYOK (TENANT_ADMIN para su propia empresa, o SYSTEM_ADMIN por tenant)
             Route::middleware('abac:dept:manage')->patch('/tenant/security-integration', [TenantController::class, 'updateSecurityIntegration']);
             Route::middleware('abac:tenant:manage')->patch('/tenants/{id}/security-integration', [TenantController::class, 'updateSecurityIntegration']);
+            Route::middleware('abac:dept:manage')->get('/tenant/security-quota', [TenantController::class, 'getSecurityQuota']);
     });
 });

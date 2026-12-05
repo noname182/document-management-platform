@@ -11,6 +11,8 @@ export interface LoginCredentials {
 export interface TenantInfo {
   id: string | number;
   slug: string;
+  virustotal_enabled?: boolean;
+  has_virustotal_key?: boolean;
 }
 
 

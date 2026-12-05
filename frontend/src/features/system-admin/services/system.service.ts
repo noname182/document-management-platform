@@ -2,6 +2,7 @@ import { apiClient, ApiHttpError } from "@/shared/lib/apiClient";
 import {
   CreateTenantPayload,
   CreateTenantResponseData,
+  QuarantineObjectItem,
   SystemOverviewData,
   TenantItem,
   UpdateTenantPayload,
@@ -56,5 +57,21 @@ export const systemService = {
     payload: UpdateTenantPayload
   ): Promise<TenantItem> {
     return apiClient.patch<TenantItem>(`/tenants/${id}`, payload);
+  },
+
+  /**
+   * Lista los objetos retenidos en quarantine-vault (GET /api/v1/system/quarantine).
+   */
+  async getQuarantineObjects(): Promise<QuarantineObjectItem[]> {
+    return apiClient.get<QuarantineObjectItem[]>("/system/quarantine");
+  },
+
+  /**
+   * Purga definitivamente un objeto de quarantine-vault (DELETE /api/v1/system/quarantine?key=...).
+   */
+  async purgeQuarantineObject(key: string): Promise<void> {
+    return apiClient.delete<void>("/system/quarantine", {
+      params: { key },
+    });
   },
 };

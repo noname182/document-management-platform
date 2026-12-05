@@ -96,6 +96,18 @@ export class StorageService implements OnModuleInit {
     const { fileTypeFromBuffer } = await (eval('import("file-type")') as Promise<typeof import('file-type')>);
     const fileTypeResult = await fileTypeFromBuffer(fileBuffer);
 
+    let detectedMime = fileTypeResult?.mime;
+    let detectedExt = fileTypeResult?.ext;
+
+    if (
+      detectedMime === 'application/zip' &&
+      fileBuffer.includes(Buffer.from('[Content_Types].xml')) &&
+      fileBuffer.includes(Buffer.from('word/'))
+    ) {
+      detectedMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      detectedExt = 'docx';
+    }
+
     const allowedMimeTypes = [
       'application/pdf',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 
@@ -107,18 +119,18 @@ export class StorageService implements OnModuleInit {
       'video/webm',
     ];
 
-    if (!fileTypeResult || !allowedMimeTypes.includes(fileTypeResult.mime)) {
+    if (!detectedMime || !allowedMimeTypes.includes(detectedMime)) {
       return {
-        mime: fileTypeResult?.mime || 'application/octet-stream',
-        ext: fileTypeResult?.ext || 'bin',
+        mime: detectedMime || 'application/octet-stream',
+        ext: detectedExt || 'bin',
         hash: sha256Hash,
-        threatReason: `Magic Bytes no autorizados o manipulados (${fileTypeResult?.mime || 'desconocido'})`,
+        threatReason: `Magic Bytes no autorizados o manipulados (${detectedMime || 'desconocido'})`,
       };
     }
 
     return {
-      mime: fileTypeResult.mime,
-      ext: fileTypeResult.ext,
+      mime: detectedMime,
+      ext: detectedExt || 'bin',
       hash: sha256Hash,
     };
   }

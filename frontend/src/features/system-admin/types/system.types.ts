@@ -67,3 +67,13 @@ export interface UpdateTenantPayload {
   name: string;
   slug: string;
 }
+
+export interface QuarantineObjectItem {
+  key: string;
+  tenant_slug: string;
+  scan_layer: "LAYER_1_LOCAL" | "LAYER_2_VIRUSTOTAL" | "LEGACY" | string;
+  reason: string;
+  sha256: string | null;
+  size_bytes: number;
+  last_modified: string | null;
+}

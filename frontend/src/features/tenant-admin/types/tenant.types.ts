@@ -196,3 +196,36 @@ export interface TenantDashboardSummary {
   totalDocuments: number;
   lockedDocuments: number;
 }
+
+// ==========================================
+// 7. Integración de Seguridad VirusTotal (BYOK)
+// ==========================================
+export interface UpdateSecurityIntegrationPayload {
+  virustotal_enabled: boolean;
+  virustotal_api_key?: string;
+  clear_key?: boolean;
+}
+
+export interface TenantSecurityIntegrationData {
+  id: string;
+  name: string;
+  slug: string;
+  status: "ACTIVE" | "SUSPENDED" | string;
+  virustotal_enabled: boolean;
+  has_virustotal_key: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type VirusTotalQuotaStatus = "ACTIVE" | "INVALID_KEY" | "QUOTA_EXCEEDED";
+
+export interface VirusTotalQuotaWindow {
+  used: number;
+  allowed: number;
+}
+
+export interface VirusTotalQuotaData {
+  status: VirusTotalQuotaStatus;
+  daily: VirusTotalQuotaWindow;
+  monthly: VirusTotalQuotaWindow;
+}

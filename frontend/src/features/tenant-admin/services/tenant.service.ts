@@ -10,10 +10,13 @@ import {
   ForceUnlockPayload,
   PaginatedResponse,
   TenantDocumentItem,
+  TenantSecurityIntegrationData,
   TenantUserItem,
   UpdateCategoryPayload,
   UpdateDepartmentPayload,
+  UpdateSecurityIntegrationPayload,
   UpdateUserPayload,
+  VirusTotalQuotaData,
 } from "../types/tenant.types";
 
 export { ApiHttpError as TenantError };
@@ -178,6 +181,31 @@ export const tenantService = {
         document_id: params?.document_id,
         page: params?.page,
       },
+    });
+  },
+
+  // =========================================================================
+  // 6. Integración de Seguridad VirusTotal (BYOK)
+  // =========================================================================
+
+  /**
+   * Actualiza la configuración VirusTotal BYOK del tenant actual (PATCH /api/v1/tenant/security-integration).
+   */
+  async updateSecurityIntegration(
+    payload: UpdateSecurityIntegrationPayload
+  ): Promise<TenantSecurityIntegrationData> {
+    return apiClient.patch<TenantSecurityIntegrationData>(
+      "/tenant/security-integration",
+      payload
+    );
+  },
+
+  /**
+   * Consulta el consumo de cuota diaria/mensual de VirusTotal (GET /api/v1/tenant/security-quota).
+   */
+  async getSecurityQuota(refresh = false): Promise<VirusTotalQuotaData> {
+    return apiClient.get<VirusTotalQuotaData>("/tenant/security-quota", {
+      params: refresh ? { refresh: 1 } : undefined,
     });
   },
 };

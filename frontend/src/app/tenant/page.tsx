@@ -13,6 +13,7 @@ import {
   AuditLogItem,
   CreateUserPayload,
   UpdateUserPayload,
+  TenantSecurityIntegrationData,
   tenantService,
   TenantError,
   OrganizationManager,
@@ -21,6 +22,7 @@ import {
   DocumentsGovernanceTable,
   ForceUnlockModal,
   AuditLogsViewer,
+  SecurityIntegrationCard,
 } from "@/features/tenant-admin";
 
 type ActiveTab = "ORGANIZATION" | "USERS" | "DOCUMENTS" | "AUDIT";
@@ -266,6 +268,35 @@ export default function TenantAdminDashboardPage() {
       setIsSubmittingUnlock(false);
     }
   };
+
+  const isTenantAdmin = useMemo(
+    () => Boolean(currentUser?.roles?.map(String).includes("TENANT_ADMIN")),
+    [currentUser]
+  );
+
+  const handleSecurityIntegrationSaved = useCallback(
+    (updated: TenantSecurityIntegrationData) => {
+      setCurrentUser((prev) => {
+        if (!prev) return prev;
+        const nextUser: AuthUser = {
+          ...prev,
+          tenant: {
+            id: prev.tenant?.id ?? updated.id,
+            slug: prev.tenant?.slug ?? updated.slug,
+            virustotal_enabled: updated.virustotal_enabled,
+            has_virustotal_key: updated.has_virustotal_key,
+          },
+        };
+        tokenStorage.setUser(nextUser);
+        return nextUser;
+      });
+      setFeedback({
+        message: "Configuración de escaneo VirusTotal (BYOK) actualizada correctamente.",
+        type: "success",
+      });
+    },
+    []
+  );
 
   const activeUsersCount = useMemo(
     () => users.filter((u) => u.status === "ACTIVE").length,
@@ -704,6 +735,17 @@ export default function TenantAdminDashboardPage() {
           </div>
         )}
       </div>
+
+      {isTenantAdmin && (
+        <div className="pt-2">
+          <SecurityIntegrationCard
+            initialEnabled={Boolean(currentUser?.tenant?.virustotal_enabled)}
+            initialHasKey={Boolean(currentUser?.tenant?.has_virustotal_key)}
+            onSaved={handleSecurityIntegrationSaved}
+            onError={(message) => setFeedback({ message, type: "error" })}
+          />
+        </div>
+      )}
 
       <UserFormModal
         isOpen={isUserModalOpen}

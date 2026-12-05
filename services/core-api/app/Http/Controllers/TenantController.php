@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -184,9 +185,98 @@ class TenantController extends Controller
             $data['virustotal_api_key'] = null;
         }
 
+        $previousKey = (string) ($tenant->virustotal_api_key ?? '');
         $tenant->update($data);
 
+        if ($previousKey !== '') {
+            Cache::forget("vt_security_quota:{$tenant->id}:" . sha1($previousKey));
+        }
+        if (!empty($data['virustotal_api_key'])) {
+            Cache::forget("vt_security_quota:{$tenant->id}:" . sha1((string) $data['virustotal_api_key']));
+        }
+
         return $this->success($tenant->fresh(), 'Configuración de escaneo VirusTotal actualizada.');
+    }
+
+    /**
+     * Consulta la cuota diaria y mensual de la API Key de VirusTotal del tenant actual (cacheada 5 minutos).
+     */
+    public function getSecurityQuota(Request $request): JsonResponse
+    {
+        $tenant = Tenant::findOrFail($request->user()->tenant_id);
+        $apiKey = trim((string) ($tenant->virustotal_api_key ?? ''));
+
+        if ($apiKey === '') {
+            return $this->success([
+                'status'  => 'INVALID_KEY',
+                'daily'   => ['used' => 0, 'allowed' => 0],
+                'monthly' => ['used' => 0, 'allowed' => 0],
+            ], 'El tenant no tiene una API Key de VirusTotal configurada.');
+        }
+
+        $cacheKey = "vt_security_quota:{$tenant->id}:" . sha1($apiKey);
+        if ($request->boolean('refresh')) {
+            Cache::forget($cacheKey);
+        }
+
+        $quota = Cache::remember($cacheKey, now()->addMinutes(5), function () use ($apiKey) {
+            try {
+                $encodedKey = rawurlencode($apiKey);
+                $response = Http::timeout(6)
+                    ->withHeaders(['x-apikey' => $apiKey])
+                    ->get("https://www.virustotal.com/api/v3/users/{$encodedKey}");
+
+                if (in_array($response->status(), [401, 403], true)) {
+                    return [
+                        'status'  => 'INVALID_KEY',
+                        'daily'   => ['used' => 0, 'allowed' => 0],
+                        'monthly' => ['used' => 0, 'allowed' => 0],
+                    ];
+                }
+
+                if ($response->status() === 429) {
+                    return [
+                        'status'  => 'QUOTA_EXCEEDED',
+                        'daily'   => ['used' => 0, 'allowed' => 0],
+                        'monthly' => ['used' => 0, 'allowed' => 0],
+                    ];
+                }
+
+                if (! $response->successful()) {
+                    return null;
+                }
+
+                $quotas = data_get($response->json(), 'data.attributes.quotas', []);
+                $dailyUsed = (int) data_get($quotas, 'api_requests_daily.used', 0);
+                $dailyAllowed = (int) data_get($quotas, 'api_requests_daily.allowed', 0);
+                $monthlyUsed = (int) data_get($quotas, 'api_requests_monthly.used', 0);
+                $monthlyAllowed = (int) data_get($quotas, 'api_requests_monthly.allowed', 0);
+
+                $isExceeded = ($dailyAllowed > 0 && $dailyUsed >= $dailyAllowed)
+                    || ($monthlyAllowed > 0 && $monthlyUsed >= $monthlyAllowed);
+
+                return [
+                    'status'  => $isExceeded ? 'QUOTA_EXCEEDED' : 'ACTIVE',
+                    'daily'   => [
+                        'used'    => $dailyUsed,
+                        'allowed' => $dailyAllowed,
+                    ],
+                    'monthly' => [
+                        'used'    => $monthlyUsed,
+                        'allowed' => $monthlyAllowed,
+                    ],
+                ];
+            } catch (\Throwable $e) {
+                return null;
+            }
+        });
+
+        if ($quota === null) {
+            Cache::forget($cacheKey);
+            return $this->error('No se pudo consultar la cuota de VirusTotal en este momento.', 502);
+        }
+
+        return $this->success($quota, 'Cuota de VirusTotal recuperada.');
     }
 
     public function internalCheckHash(Request $request): JsonResponse

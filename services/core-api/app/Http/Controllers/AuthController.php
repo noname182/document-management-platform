@@ -53,7 +53,13 @@ class AuthController extends Controller
                 'id'             => $user->id,
                 'email'          => $user->email,
                 'full_name'      => $user->full_name,
-                'tenant'         => $user->tenant ? ['id' => $user->tenant->id, 'slug' => $user->tenant->slug] : null,
+                'tenant' => $user->tenant ? [
+                    'id'                 => $user->tenant->id,
+                    'name'               => $user->tenant->name,
+                    'slug'               => $user->tenant->slug,
+                    'virustotal_enabled' => (bool) $user->tenant->virustotal_enabled,
+                    'has_virustotal_key' => ! empty($user->tenant->virustotal_api_key),
+                ] : null,
                 'departments'    => $user->departments->map(fn ($d) => [
                     'id'         => $d->id,
                     'name'       => $d->name,
