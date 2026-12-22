@@ -46,15 +46,24 @@ Desde la raíz del repositorio ejecuta:
 docker compose up -d --build
 ```
 
-### 2. Ejecutar migraciones y seeders de prueba
+### 2. Inicializar la base de datos (elige una opción)
 
-Una vez que PostgreSQL y `core-api` estén activos, inicializa el esquema y los datos de demostración:
+Una vez que PostgreSQL y `core-api` estén activos, elige cómo deseas iniciar la base de datos:
 
-```bash
-docker compose exec core-api php artisan migrate:fresh --seed
-```
+- **Opción A — Base de datos poblada con datos de demostración (Recomendado):**
+  Crea todas las tablas, roles/permisos ABAC, organizaciones demo, usuarios de prueba y expedientes de ejemplo:
+  ```bash
+  docker compose exec core-api php artisan migrate:fresh --seed
+  ```
 
-*(Si ejecutas los servicios manualmente fuera de Docker, copia `frontend/.env.local.example` a `frontend/.env.local`, copia `services/core-api/.env.example` a `services/core-api/.env`, genera `php artisan key:generate` y ejecuta `php artisan migrate:fresh --seed`.)*
+- **Opción B — Base de datos vacía (solo estructura de tablas, sin datos demo):**
+  Crea el esquema completo en PostgreSQL sin usuarios ni documentos de prueba:
+  ```bash
+  docker compose exec core-api php artisan migrate:fresh
+  ```
+  *(Opcional: si luego deseas cargar únicamente el catálogo base de roles y permisos sin datos demo, ejecuta `docker compose exec core-api php artisan db:seed --class=RolesAndPermissionsSeeder`.)*
+
+*(Si ejecutas los servicios manualmente fuera de Docker, copia `frontend/.env.local.example` a `frontend/.env.local`, copia `services/core-api/.env.example` a `services/core-api/.env`, genera `php artisan key:generate` y ejecuta el comando correspondiente sin el prefijo `docker compose exec core-api`.)*
 
 ### 3. Acceder a la aplicación
 
