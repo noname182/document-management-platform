@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { DataTable, ColumnDef, Modal } from "@/shared";
 import {
   DepartmentItem,
@@ -30,14 +30,20 @@ export const OrganizationManager: React.FC<OrganizationManagerProps> = ({
     useState<DepartmentItem[]>(departments);
   const [localCategories, setLocalCategories] =
     useState<DocumentCategoryItem[]>(categories);
+  const [prevDepartments, setPrevDepartments] =
+    useState<DepartmentItem[]>(departments);
+  const [prevCategories, setPrevCategories] =
+    useState<DocumentCategoryItem[]>(categories);
 
-  useEffect(() => {
+  if (departments !== prevDepartments) {
+    setPrevDepartments(departments);
     setLocalDepartments(departments);
-  }, [departments]);
+  }
 
-  useEffect(() => {
+  if (categories !== prevCategories) {
+    setPrevCategories(categories);
     setLocalCategories(categories);
-  }, [categories]);
+  }
 
   // Pestaña activa: "DEPARTMENTS" | "CATEGORIES"
   const [activeTab, setActiveTab] = useState<"DEPARTMENTS" | "CATEGORIES">(

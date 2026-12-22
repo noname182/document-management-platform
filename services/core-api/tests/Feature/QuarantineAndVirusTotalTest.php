@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -151,5 +152,67 @@ class QuarantineAndVirusTotalTest extends TestCase
 
         $this->deleteJson("/api/v1/system/quarantine?key={$slug}/raw/123-eicar.pdf")
             ->assertStatus(200);
+    }
+
+    public function test_tenant_admin_puede_consultar_cuota_virustotal_con_cache_y_estados(): void
+    {
+        $slug = 'tenant-quota-' . Str::lower(Str::random(6));
+        $apiKey = str_repeat('c', 64);
+        $tenant = Tenant::create([
+            'id'                 => Str::uuid()->toString(),
+            'name'               => 'TENANT CUOTA VT',
+            'slug'               => $slug,
+            'status'             => 'ACTIVE',
+            'virustotal_enabled' => true,
+            'virustotal_api_key' => $apiKey,
+        ]);
+
+        $tenantAdmin = $this->createUserWithRole($tenant, 'TENANT_ADMIN');
+        $editor = $this->createUserWithRole($tenant, 'EDITOR');
+
+        Sanctum::actingAs($editor);
+        $this->getJson('/api/v1/tenant/security-quota')->assertStatus(403);
+
+        Cache::flush();
+
+        Http::fake([
+            "https://www.virustotal.com/api/v3/users/{$apiKey}" => Http::sequence()
+                ->push([
+                    'data' => [
+                        'attributes' => [
+                            'quotas' => [
+                                'api_requests_daily'   => ['used' => 120, 'allowed' => 500],
+                                'api_requests_monthly' => ['used' => 1500, 'allowed' => 15500],
+                            ],
+                        ],
+                    ],
+                ], 200)
+                ->push([], 401),
+        ]);
+
+        Sanctum::actingAs($tenantAdmin);
+
+        // Primera llamada consulta VT y cachea 5 minutos
+        $this->getJson('/api/v1/tenant/security-quota')
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'ACTIVE')
+            ->assertJsonPath('data.daily.used', 120)
+            ->assertJsonPath('data.daily.allowed', 500)
+            ->assertJsonPath('data.monthly.used', 1500)
+            ->assertJsonPath('data.monthly.allowed', 15500);
+
+        // Segunda llamada sin refresh debe usar caché (solo 1 request HTTP emitido)
+        $this->getJson('/api/v1/tenant/security-quota')
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'ACTIVE');
+
+        Http::assertSentCount(1);
+
+        // Con refresh=1 invalida caché y detecta INVALID_KEY (401)
+        $this->getJson('/api/v1/tenant/security-quota?refresh=1')
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'INVALID_KEY');
+
+        Http::assertSentCount(2);
     }
 }

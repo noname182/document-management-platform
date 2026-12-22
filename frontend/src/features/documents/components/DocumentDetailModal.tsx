@@ -58,19 +58,27 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
   const [submittingReview, setSubmittingReview] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
+  const [prevModalKey, setPrevModalKey] = useState<string>("");
+
+  const modalKey = isOpen && document ? document.id : "";
+  if (modalKey !== prevModalKey) {
+    setPrevModalKey(modalKey);
+    if (modalKey) {
+      setLoadingVersions(true);
+      setError(null);
+      setFile(null);
+      setChangeSummary("");
+      setRollbackTarget(null);
+      setRollbackReason("");
+      setReviewAction(null);
+      setReviewNote("");
+    }
+  }
 
   useEffect(() => {
     if (!isOpen || !document) return;
 
     let active = true;
-    setLoadingVersions(true);
-    setError(null);
-    setFile(null);
-    setChangeSummary("");
-    setRollbackTarget(null);
-    setRollbackReason("");
-    setReviewAction(null);
-    setReviewNote("");
 
     documentsService
       .getDocumentVersions(document.id)

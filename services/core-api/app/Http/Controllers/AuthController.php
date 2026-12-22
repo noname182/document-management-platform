@@ -49,26 +49,7 @@ class AuthController extends Controller
         return $this->success([
             'token_type'   => 'Bearer',
             'access_token' => $token,
-            'user' => [
-                'id'             => $user->id,
-                'email'          => $user->email,
-                'full_name'      => $user->full_name,
-                'tenant' => $user->tenant ? [
-                    'id'                 => $user->tenant->id,
-                    'name'               => $user->tenant->name,
-                    'slug'               => $user->tenant->slug,
-                    'virustotal_enabled' => (bool) $user->tenant->virustotal_enabled,
-                    'has_virustotal_key' => ! empty($user->tenant->virustotal_api_key),
-                ] : null,
-                'departments'    => $user->departments->map(fn ($d) => [
-                    'id'         => $d->id,
-                    'name'       => $d->name,
-                    'is_primary' => (bool) $d->pivot->is_primary,
-                ])->values(),
-                'department_ids' => $user->departments->pluck('id')->values(),
-                'roles'          => $user->roles->pluck('id')->values(),
-                'permissions'    => $user->getAllPermissions(),
-            ],
+            'user'         => $this->formatUserPayload($user),
         ], 'Sesión iniciada correctamente.');
     }
 
@@ -76,11 +57,31 @@ class AuthController extends Controller
     {
         $user = $request->user()->load(['roles.permissions', 'tenant', 'departments:id,name']);
 
-        return $this->success([
+        return $this->success($this->formatUserPayload($user));
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()->currentAccessToken()->delete();
+        return $this->success(null, 'Sesión revocada exitosamente.');
+    }
+
+    /**
+     * Serializa el payload estándar de usuario y tenant para login y me.
+     */
+    private function formatUserPayload(User $user): array
+    {
+        return [
             'id'             => $user->id,
             'email'          => $user->email,
             'full_name'      => $user->full_name,
-            'tenant'         => $user->tenant ? ['id' => $user->tenant->id, 'slug' => $user->tenant->slug] : null,
+            'tenant'         => $user->tenant ? [
+                'id'                 => $user->tenant->id,
+                'name'               => $user->tenant->name,
+                'slug'               => $user->tenant->slug,
+                'virustotal_enabled' => (bool) $user->tenant->virustotal_enabled,
+                'has_virustotal_key' => ! empty($user->tenant->virustotal_api_key),
+            ] : null,
             'departments'    => $user->departments->map(fn ($d) => [
                 'id'         => $d->id,
                 'name'       => $d->name,
@@ -89,12 +90,6 @@ class AuthController extends Controller
             'department_ids' => $user->departments->pluck('id')->values(),
             'roles'          => $user->roles->pluck('id')->values(),
             'permissions'    => $user->getAllPermissions(),
-        ]);
-    }
-
-    public function logout(Request $request): JsonResponse
-    {
-        $request->user()->currentAccessToken()->delete();
-        return $this->success(null, 'Sesión revocada exitosamente.');
+        ];
     }
 }
